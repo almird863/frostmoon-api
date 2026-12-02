@@ -55,6 +55,8 @@ export const TAGS = {
   'Damage': 1, 'Heal': 1, 'Area of Effect': 1, 'Damage Type': 1, 'Multi-Attack': 1, 'Summon': 3,
   'Esuna': 1, 'Help!': 1, 'Shield': 1, 'Reinforce': 1, 'Boost': 1, 'Reflect': 1, 'Sunder': 1,
   'Taunt': 1, 'Berserk': 1, 'Blind': 1, 'Stun': 1, 'Knockback': 2, 'Damage over Time': 1,
+  // Placeholder for effects no other tag covers. Officers approve the effect described in the ability.
+  'Custom': 1,
 };
 export const TAGS_BLOCKED_WITH_AOE = ['Multi-Attack', 'Stun', 'Knockback'];
 
