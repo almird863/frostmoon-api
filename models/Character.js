@@ -11,6 +11,7 @@ const characterSchema = new mongoose.Schema(
     race: String,
     role: String,
     hasPortrait: { type: Boolean, default: false },
+    thumb: { type: String, default: '' },
     problems: { type: [String], default: [] },
     data: { type: mongoose.Schema.Types.Mixed, required: true },
   },

@@ -65,4 +65,5 @@ export const LIMITS = {
   abilities: 20,
   tagsPerAbility: 12,
   portraitLength: 300_000,
+  thumbLength: 30_000,
 };

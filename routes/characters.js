@@ -13,7 +13,19 @@ const ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 // The shape the front end expects: the sheet's fields plus id and a millisecond "updated"
 const toClient = doc => ({ ...doc.data, id: doc._id, updated: doc.updatedAt.getTime() });
 
+// What the roster needs for each character. Portraits are left out, only the tiny thumbnail is sent.
+const toSummary = doc => ({
+  id: doc._id,
+  charName: doc.name,
+  race: doc.race,
+  role: doc.role,
+  thumb: doc.thumb,
+  problems: doc.problems.length,
+  updated: doc.updatedAt.getTime(),
+});
+
 const notFound = res => res.status(404).json({ message: 'Character not found.' });
+const tooMany = res => res.status(409).json({ message: `You can keep up to ${MAX_CHARACTERS_PER_USER} characters.` });
 
 // Saves a validated sheet. Shared by create (POST) and save (PUT).
 async function saveCharacter(req, res, id, isNew) {
@@ -25,13 +37,13 @@ async function saveCharacter(req, res, id, isNew) {
   const existing = await Character.findById(id).select('owner');
   if (existing && !existing.owner.equals(req.user._id)) return notFound(res);
   if (!existing && await Character.countDocuments({ owner: req.user._id }) >= MAX_CHARACTERS_PER_USER) {
-    return res.status(409).json({ message: `You can keep up to ${MAX_CHARACTERS_PER_USER} characters.` });
+    return tooMany(res);
   }
 
   try {
     const doc = await Character.findOneAndUpdate(
       { _id: id, owner: req.user._id },
-      { $set: { name: value.charName, race: value.race, role: value.role, hasPortrait: Boolean(value.portrait), problems, data: value } },
+      { $set: { name: value.charName, race: value.race, role: value.role, hasPortrait: Boolean(value.portrait), thumb: value.portraitThumb, problems, data: value } },
       { upsert: true, new: true, setDefaultsOnInsert: true },
     );
     res.status(isNew || !existing ? 201 : 200).json({ character: toClient(doc), problems });
@@ -42,23 +54,13 @@ async function saveCharacter(req, res, id, isNew) {
   }
 }
 
-// List: a short summary of each of your characters, newest first (no portraits, to keep it light)
+// List: a short summary of each of your characters, newest first
 router.get('/', async (req, res) => {
   const docs = await Character.find({ owner: req.user._id })
-    .select('name race role hasPortrait problems updatedAt')
+    .select('name race role thumb problems updatedAt')
     .sort({ updatedAt: -1 });
 
-  res.json({
-    characters: docs.map(doc => ({
-      id: doc._id,
-      charName: doc.name,
-      race: doc.race,
-      role: doc.role,
-      hasPortrait: doc.hasPortrait,
-      problems: doc.problems.length,
-      updated: doc.updatedAt.getTime(),
-    })),
-  });
+  res.json({ characters: docs.map(toSummary) });
 });
 
 // Create with an id made by the server
@@ -76,6 +78,27 @@ router.put('/:id', (req, res) => {
     return res.status(400).json({ message: 'That is not a valid character id.' });
   }
   return saveCharacter(req, res, req.params.id, false);
+});
+
+// Copies one of your characters under a new id, with "(copy)" added to the name
+router.post('/:id/duplicate', async (req, res) => {
+  const source = await Character.findOne({ _id: req.params.id, owner: req.user._id });
+  if (!source) return notFound(res);
+  if (await Character.countDocuments({ owner: req.user._id }) >= MAX_CHARACTERS_PER_USER) return tooMany(res);
+
+  const name = `${source.name} (copy)`.trim().slice(0, 60);
+  const copy = await Character.create({
+    _id: crypto.randomUUID(),
+    owner: req.user._id,
+    name,
+    race: source.race,
+    role: source.role,
+    hasPortrait: source.hasPortrait,
+    thumb: source.thumb,
+    problems: source.problems,
+    data: { ...source.data, charName: name },
+  });
+  res.status(201).json({ character: toSummary(copy) });
 });
 
 router.delete('/:id', async (req, res) => {

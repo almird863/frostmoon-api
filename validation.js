@@ -82,6 +82,14 @@ export function validateCharacter(input) {
     value.portrait = portrait;
   }
 
+  // A tiny copy of the portrait for the roster list. It only exists when there is a portrait.
+  const thumb = value.portrait ? (input.portraitThumb ?? '') : '';
+  if (thumb !== '' && (typeof thumb !== 'string' || thumb.length > LIMITS.thumbLength || !PORTRAIT.test(thumb))) {
+    errors.portraitThumb = 'The portrait thumbnail must be a very small JPEG, PNG or WebP image.';
+  } else {
+    value.portraitThumb = thumb;
+  }
+
   value.abilities = cleanAbilities(input.abilities, errors);
 
   if (Object.keys(errors).length) return { errors, problems: [], value: null };
